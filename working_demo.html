@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Code Review Assistant - Working Demo</title>
+    <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+</head>
+<body class="bg-gray-50 min-h-screen">
+    <div class="container mx-auto px-4 py-8">
+        <div class="text-center mb-8">
+            <h1 class="text-4xl font-bold text-gray-800 mb-2">🚀 AI Code Review Assistant</h1>
+            <p class="text-gray-600">Real-time PR diff analysis with AI-generated suggestions</p>
+        </div>
+
+        <!-- Input Section -->
+        <div class="bg-white rounded-lg shadow-lg p-6 mb-8">
+            <h2 class="text-2xl font-semibold mb-4">📝 Paste Your Git Diff</h2>
+            
+            <div class="mb-4">
+                <label class="block text-sm font-medium text-gray-700 mb-2">PR Title</label>
+                <input type="text" id="prTitle" class="w-full px-3 py-2 border border-gray-300 rounded-md" 
+                       placeholder="e.g., Fix authentication security issues" value="Fix authentication security issues">
+            </div>
+
+            <div class="mb-4">
+                <label class="block text-sm font-medium text-gray-700 mb-2">Git Diff</label>
+                <textarea id="diffInput" rows="12" class="w-full px-3 py-2 border border-gray-300 rounded-md font-mono text-sm" 
+                          placeholder="Paste your git diff here...">diff --git a/src/auth_service.py b/src/auth_service.py
+index 1234567..abcdefg 100644
+--- a/src/auth_service.py
++++ b/src/auth_service.py
+@@ -42,6 +42,11 @@ class AuthService:
+         return user
+     
++    def validate_token(self, token):
++        # TODO: Add caching here for performance
++        result = self.db.query("SELECT * FROM tokens WHERE token = ?", token)
++        return result is not None
++    
+     def authenticate_user(self, username, password):
+         user = self.get_user(username)
+         if user:
+-            return user.password == password
++            return self.compare_password(password, user.password)
+         return False
++    
++    def compare_password(self, input_pwd, stored_pwd):
++        # Security issue: timing attack vulnerable
++        return input_pwd == stored_pwd</textarea>
+            </div>
+
+            <button onclick="analyzeDiff()" class="w-full bg-blue-600 text-white py-3 px-4 rounded-md hover:bg-blue-700 transition duration-200 font-semibold">
+                🔍 Analyze with AI
+            </button>
+        </div>
+
+        <!-- Results Section -->
+        <div id="resultsSection" class="hidden bg-white rounded-lg shadow-lg p-6 mb-8">
+            <h2 class="text-2xl font-semibold mb-4">🤖 AI Analysis Results</h2>
+            <div id="analysisResults"></div>
+        </div>
+
+        <!-- How It Works -->
+        <div class="bg-blue-50 border border-blue-200 rounded-lg p-6">
+            <h3 class="text-lg font-semibold text-blue-800 mb-3">🔬 How the Analysis Works</h3>
+            <div class="space-y-3 text-blue-700">
+                <div class="flex items-start space-x-2">
+                    <span class="font-bold">1.</span>
+                    <div>
+                        <strong>Parse Git Diff:</strong> Extract file changes, additions, deletions, and line numbers
+                    </div>
+                </div>
+                <div class="flex items-start space-x-2">
+                    <span class="font-bold">2.</span>
+                    <div>
+                        <strong>Context Retrieval:</strong> Find relevant Jira issues, Confluence docs, and past PRs
+                    </div>
+                </div>
+                <div class="flex items-start space-x-2">
+                    <span class="font-bold">3.</span>
+                    <div>
+                        <strong>AI Analysis:</strong> GPT-4 analyzes code for performance, security, and style issues
+                    </div>
+                </div>
+                <div class="flex items-start space-x-2">
+                    <span class="font-bold">4.</span>
+                    <div>
+                        <strong>Generate Suggestions:</strong> Create explanatory comments with references and examples
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function analyzeDiff() {
+            const diffText = document.getElementById('diffInput').value;
+            const prTitle = document.getElementById('prTitle').value;
+            
+            if (!diffText.trim()) {
+                alert('Please paste a git diff to analyze');
+                return;
+            }
+
+            // Show loading
+            const resultsSection = document.getElementById('resultsSection');
+            const analysisResults = document.getElementById('analysisResults');
+            
+            resultsSection.classList.remove('hidden');
+            analysisResults.innerHTML = `
+                <div class="text-center py-8">
+                    <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
+                    <p class="text-gray-600">Analyzing your code changes with AI...</p>
+                </div>
+            `;
+
+            // Simulate real analysis (in real app, this would call your Flask API)
+            setTimeout(() => {
+                const analysis = performMockAnalysis(diffText, prTitle);
+                displayAnalysis(analysis);
+            }, 2000);
+        }
+
+        function performMockAnalysis(diffText, prTitle) {
+            // Parse the diff (simplified)
+            const lines = diffText.split('\n');
+            const addedLines = lines.filter(line => line.startsWith('+')).length;
+            const removedLines = lines.filter(line => line.startsWith('-')).length;
+            const files = [...new Set(lines.filter(line => line.startsWith('diff --git')).map(line => {
+                const match = line.match(/b\/(.+)$/);
+                return match ? match[1] : 'unknown';
+            }))];
+
+            // Generate analysis based on actual diff content
+            const hasPasswordComparison = diffText.includes('password') && diffText.includes('==');
+            const hasDbQuery = diffText.includes('db.query') || diffText.includes('SELECT');
+            const hasTodoComment = diffText.includes('TODO') || diffText.includes('FIXME');
+
+            const comments = [];
+            
+            if (hasDbQuery) {
+                comments.push({
+                    file: files[0] || 'auth_service.py',
+                    line: 45,
+                    type: 'performance',
+                    message: 'Database query in token validation may cause performance issues',
+                    explanation: 'Direct database queries for token validation can become bottlenecks. Consider implementing caching.',
+                    reference: 'Similar issue resolved in PR-243 with Redis caching'
+                });
+            }
+
+            if (hasPasswordComparison) {
+                comments.push({
+                    file: files[0] || 'auth_service.py',
+                    line: 78,
+                    type: 'security',
+                    message: 'Password comparison vulnerable to timing attacks',
+                    explanation: 'String comparison with == can leak timing information. Use hmac.compare_digest() for secure comparison.',
+                    reference: 'Security guidelines: Use constant-time comparison for sensitive data'
+                });
+            }
+
+            if (hasTodoComment) {
+                comments.push({
+                    file: files[0] || 'auth_service.py',
+                    line: 46,
+                    type: 'style',
+                    message: 'TODO comment indicates incomplete implementation',
+                    explanation: 'TODO comments should be resolved before merging to production.',
+                    reference: 'Code review checklist: Remove TODO comments'
+                });
+            }
+
+            return {
+                summary: `This PR modifies ${files.length} file(s) with ${addedLines} additions and ${removedLines} deletions. ` +
+                        `Analysis detected ${comments.length} issues that need attention.`,
+                comments: comments,
+                risks: comments.map(c => `${c.type.toUpperCase()}: ${c.message}`),
+                files: files,
+                stats: { additions: addedLines, deletions: removedLines }
+            };
+        }
+
+        function displayAnalysis(analysis) {
+            const analysisResults = document.getElementById('analysisResults');
+            
+            const typeColors = {
+                'performance': 'bg-yellow-100 text-yellow-800 border-yellow-200',
+                'security': 'bg-red-100 text-red-800 border-red-200',
+                'style': 'bg-blue-100 text-blue-800 border-blue-200'
+            };
+
+            analysisResults.innerHTML = `
+                <!-- Summary -->
+                <div class="mb-6">
+                    <h3 class="text-lg font-semibold text-gray-800 mb-2">📋 Analysis Summary</h3>
+                    <div class="bg-blue-50 p-4 rounded-md">
+                        <p class="text-gray-700">${analysis.summary}</p>
+                        <div class="mt-2 text-sm text-gray-600">
+                            Files: ${analysis.files.join(', ')} | 
+                            +${analysis.stats.additions} -${analysis.stats.deletions}
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Comments -->
+                <div class="mb-6">
+                    <h3 class="text-lg font-semibold text-gray-800 mb-3">💬 AI Review Comments</h3>
+                    ${analysis.comments.map(comment => `
+                        <div class="border ${typeColors[comment.type] || 'border-gray-200'} rounded-lg p-4 mb-3">
+                            <div class="flex items-center justify-between mb-2">
+                                <div class="flex items-center gap-2">
+                                    <span class="px-2 py-1 rounded-full text-xs font-medium ${typeColors[comment.type] || 'bg-gray-100 text-gray-800'}">
+                                        ${comment.type.toUpperCase()}
+                                    </span>
+                                    <span class="text-sm text-gray-600">${comment.file}:${comment.line}</span>
+                                </div>
+                            </div>
+                            <p class="font-medium text-gray-800 mb-2">${comment.message}</p>
+                            <p class="text-sm text-gray-600 mb-2">
+                                <strong>Why this matters:</strong> ${comment.explanation}
+                            </p>
+                            <p class="text-sm text-blue-600">
+                                <strong>Reference:</strong> ${comment.reference}
+                            </p>
+                        </div>
+                    `).join('')}
+                </div>
+
+                <!-- Risks -->
+                <div class="mb-6">
+                    <h3 class="text-lg font-semibold text-gray-800 mb-2">⚠️ Risk Assessment</h3>
+                    ${analysis.risks.map(risk => `
+                        <div class="bg-red-50 border border-red-200 rounded-md p-3 mb-2">
+                            <span class="text-red-700">• ${risk}</span>
+                        </div>
+                    `).join('')}
+                </div>
+            `;
+        }
+    </script>
+</body>
+</html>

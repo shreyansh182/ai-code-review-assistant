@@ -1,0 +1,33 @@
+{
+  "manifest_version": 3,
+  "name": "AI Code Review Assistant",
+  "version": "1.0.0",
+  "description": "Context-aware AI code review for Bitbucket pull requests",
+  
+  "permissions": [
+    "activeTab",
+    "storage"
+  ],
+  
+  "host_permissions": [
+    "https://bitbucket.org/*",
+    "https://*.bitbucket.org/*",
+    "https://bitbucket.corp.appdynamics.com/*",
+    "http://localhost:8080/*"
+  ],
+  
+  "content_scripts": [
+    {
+      "matches": [
+        "https://bitbucket.corp.appdynamics.com/*/pull-requests/*/diff"
+      ],
+      "js": ["content-script-simple.js"],
+      "run_at": "document_end"
+    }
+  ],
+  
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "AI Code Review"
+  }
+}
